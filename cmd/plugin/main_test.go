@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 )
 
@@ -38,5 +39,24 @@ func TestRun_Failure(t *testing.T) {
 	}
 	if stderr.Len() == 0 {
 		t.Fatal("expected stderr output")
+	}
+}
+
+func TestRun_DryRunPrintsDecisionAndReason(t *testing.T) {
+	t.Parallel()
+
+	var stdout, stderr bytes.Buffer
+	code := runWithStdout(env(map[string]string{
+		"SEMREL_DRY_RUN": "true",
+		"CIRCLECI":       "true",
+	}), &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("expected exit code 0 in dry-run, got %d", code)
+	}
+	if !strings.Contains(stdout.String(), "decision: allow") || !strings.Contains(stdout.String(), "reason:") {
+		t.Fatalf("unexpected stdout: %q", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "[dry-run] condition-circleci: decision=allow") {
+		t.Fatalf("unexpected stderr: %q", stderr.String())
 	}
 }
