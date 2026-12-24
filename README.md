@@ -9,12 +9,9 @@
 Allows releases only when semrel is running inside CircleCI.
 
 This plugin is distributed as the standalone Go binary
-`semrel-plugin-condition-circleci`. Semrel executes the binary as a subprocess,
-provides plugin configuration through `SEMREL_PLUGIN_*` environment variables,
-provides release context through `SEMREL_*` environment variables, reads
-standard output, and treats exit code `0` as success and any non-zero exit code
-as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your
-`$PATH`.
+`semrel-plugin-condition-circleci`. semrel starts the binary and talks to it over the semrel gRPC plugin
+protocol (see [Protocol](#protocol)). Install the binary in
+`~/.semrel/plugins/` or anywhere on your `$PATH`.
 
 ## Installation
 
@@ -63,9 +60,10 @@ plugins:
 ## Options
 
 Every option can be set as an entry under `args` in `.semrel.yaml`. semrel
-passes each entry to the plugin as the environment variable shown in the table,
-so you can also set that variable directly (for example in your CI environment)
-instead of using `args`.
+passes `args` to the plugin in the gRPC release context. You can also set the
+environment variable shown in the table directly (for example as a CI secret)
+instead of using `args`; an entry in `args` takes precedence over the
+environment variable.
 
 | Argument | Environment variable | Required | Description | Default |
 | --- | --- | --- | --- | --- |
@@ -79,7 +77,32 @@ This plugin does not consume any `SEMREL_*` release context variables directly.
 
 The plugin checks the CI environment and succeeds when `CIRCLECI=true`. If
 `SEMREL_PLUGIN_BRANCH` is set, it also requires `CIRCLE_BRANCH` to match.
-Outside CircleCI it exits non-zero to stop the release.
+Outside CircleCI it reports a failure that stops
+the release. In dry-run mode it reports the decision (`allow` or `block`) and
+the reason instead of failing.
+
+## Testing locally
+
+Build the plugin and call it through semrel, which starts it the same way a
+release does:
+
+```sh
+task build
+semrel plugin call ./bin/plugin --phase condition --arg branch=main
+semrel plugin call ./bin/plugin --phase condition --arg branch=main --dry-run --json
+```
+
+`semrel plugin call` prints the plugin output and exits non-zero when the
+condition fails.
+
+## Protocol
+
+This plugin speaks only the semrel gRPC plugin protocol
+([ADR-001](https://github.com/SemRels/semrel/blob/main/docs/adr/ADR-001-grpc-plugin-transport.md),
+hashicorp/go-plugin). It requires semrel 0.33.0 or later; the legacy
+env/stdout/exit-code protocol is no longer supported. Running the binary
+directly prints a hint and exits with code 2; `plugin --version` prints the
+plugin version.
 
 ## License
 
